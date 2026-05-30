@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard – CloudPM</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="app-body">
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <i class="bi bi-shield-lock-fill"></i>
+    <span>CloudPM</span>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="{{ url_for('dashboard') }}" class="nav-link active">
+      <i class="bi bi-grid-1x2-fill"></i> Dashboard
+    </a>
+    <a href="{{ url_for('add_password') }}" class="nav-link">
+      <i class="bi bi-plus-circle-fill"></i> Add Password
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-info">
+      <i class="bi bi-person-circle"></i>
+      <span>{{ session.username }}</span>
+    </div>
+    <a href="{{ url_for('logout') }}" class="logout-link">
+      <i class="bi bi-box-arrow-right"></i> Logout
+    </a>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main-wrap">
+  <header class="topbar">
+    <button class="hamburger" id="hamburger"><i class="bi bi-list"></i></button>
+    <h1 class="topbar-title">
+      {% if search is defined and search %}Search: "{{ search }}"{% else %}My Vault{% endif %}
+    </h1>
+    <form action="{{ url_for('search') }}" method="GET" class="search-form">
+      <div class="search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="text" name="q" class="search-input"
+               placeholder="Search website…"
+               value="{{ search if search is defined else '' }}" />
+      </div>
+      <button type="submit" class="btn cpm-btn-primary btn-sm">Search</button>
+    </form>
+  </header>
+
+  <div class="px-4 pt-3">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert">
+            {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <main class="main-content">
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-icon" style="--c:#6c63ff"><i class="bi bi-key-fill"></i></div>
+        <div><div class="stat-num">{{ count }}</div><div class="stat-lbl">Saved Passwords</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="--c:#00c9a7"><i class="bi bi-shield-check-fill"></i></div>
+        <div><div class="stat-num">Fernet</div><div class="stat-lbl">AES-128 Encrypted</div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="--c:#f7b731"><i class="bi bi-person-check-fill"></i></div>
+        <div><div class="stat-num">{{ session.username }}</div><div class="stat-lbl">Logged In</div></div>
+      </div>
+      <div class="stat-card add-card" id="addCard" data-href="{{ url_for('add_password') }}">
+        <div class="stat-icon" style="--c:#ff6b6b"><i class="bi bi-plus-circle-fill"></i></div>
+        <div><div class="stat-num">Add</div><div class="stat-lbl">New Password</div></div>
+      </div>
+    </div>
+
+    {% if entries %}
+    <div class="vault-grid">
+      {% for e in entries %}
+      <div class="vault-card">
+        <div class="vault-card-head">
+          <div class="site-avatar">{{ e.website[0].upper() }}</div>
+          <div class="vault-card-meta">
+            <h3>{{ e.website }}</h3>
+            <span>{{ e.site_username }}</span>
+          </div>
+        </div>
+
+        <div class="pw-row">
+          <input type="password" class="pw-field" id="pw-{{ e.id }}"
+                 value="••••••••••" readonly data-loaded="false" />
+          <button type="button" class="icon-btn toggle-btn"
+                  data-id="{{ e.id }}" title="Show/Hide">
+            <i class="bi bi-eye-fill"></i>
+          </button>
+          <button type="button" class="icon-btn copy-btn"
+                  data-id="{{ e.id }}" title="Copy">
+            <i class="bi bi-clipboard-fill"></i>
+          </button>
+        </div>
+
+        {% if e.notes %}<p class="entry-notes">{{ e.notes }}</p>{% endif %}
+
+        <div class="vault-card-foot">
+          <span class="entry-date">
+            <i class="bi bi-clock"></i>
+            {{ e.updated_at.strftime('%d %b %Y') if e.updated_at else '' }}
+          </span>
+          <div class="card-actions">
+            <button type="button" class="icon-btn edit-btn"
+                    data-href="{{ url_for('edit_password', entry_id=e.id) }}" title="Edit">
+              <i class="bi bi-pencil-fill"></i>
+            </button>
+            <form method="POST"
+                  action="{{ url_for('delete_password', entry_id=e.id) }}"
+                  class="d-inline del-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="icon-btn danger" title="Delete">
+                <i class="bi bi-trash-fill"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+      <i class="bi bi-inbox-fill"></i>
+      <p>{% if search is defined and search %}No results for "{{ search }}"{% else %}Your vault is empty{% endif %}</p>
+      <a href="{{ url_for('add_password') }}" class="btn cpm-btn-primary">
+        <i class="bi bi-plus-lg"></i> Add your first password
+      </a>
+    </div>
+    {% endif %}
+
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+document.getElementById('addCard').addEventListener('click', function () {
+  window.location.href = this.dataset.href;
+});
+
+document.querySelectorAll('.edit-btn').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    window.location.href = this.dataset.href;
+  });
+});
+
+document.querySelectorAll('.toggle-btn').forEach(function (btn) {
+  btn.addEventListener('click', async function () {
+    var id    = this.dataset.id;
+    var input = document.getElementById('pw-' + id);
+    var icon  = this.querySelector('i');
+    if (input.dataset.loaded === 'false') {
+      var data = await fetch('/api/decrypt/' + id).then(function (r) { return r.json(); });
+      if (!data.password) { alert('Decryption failed.'); return; }
+      input.value = data.password;
+      input.dataset.loaded = 'true';
+      input.type = 'text';
+      icon.className = 'bi bi-eye-slash-fill';
+    } else {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      icon.className = input.type === 'text' ? 'bi bi-eye-slash-fill' : 'bi bi-eye-fill';
+    }
+  });
+});
+
+document.querySelectorAll('.copy-btn').forEach(function (btn) {
+  btn.addEventListener('click', async function () {
+    var id    = this.dataset.id;
+    var input = document.getElementById('pw-' + id);
+    var icon  = this.querySelector('i');
+    if (input.dataset.loaded === 'false') {
+      var data = await fetch('/api/decrypt/' + id).then(function (r) { return r.json(); });
+      if (!data.password) { alert('Decryption failed.'); return; }
+      input.value = data.password;
+      input.dataset.loaded = 'true';
+    }
+    await navigator.clipboard.writeText(input.value);
+    icon.className = 'bi bi-clipboard-check-fill';
+    setTimeout(function () { icon.className = 'bi bi-clipboard-fill'; }, 1500);
+  });
+});
+
+document.querySelectorAll('.del-form').forEach(function (f) {
+  f.addEventListener('submit', function (e) {
+    if (!confirm('Delete this entry?')) e.preventDefault();
+  });
+});
+</script>
+</body>
+</html>
